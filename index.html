@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SUBWAY SURFER: ELITE</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            background: #0a0c12;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Segoe UI', 'Poppins', system-ui, sans-serif;
+            padding: 12px;
+        }
+        .game-wrapper {
+            background: linear-gradient(145deg, #1b2533, #0d121f);
+            border-radius: 56px;
+            padding: 20px;
+            box-shadow: 0 30px 40px rgba(0,0,0,0.8), 0 0 0 2px #4a617c inset, 0 0 0 4px #1d2a38 inset;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            max-width: 400px;
+            height: auto;
+            border-radius: 36px;
+            background: #141d2b;
+            box-shadow: 0 20px 30px rgba(0,0,0,0.7), 0 0 0 2px #5e7a9c;
+            cursor: pointer;
+            touch-action: none;
+        }
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 16px 8px 6px 8px;
+            padding: 0 10px;
+        }
+        .score-panel {
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(4px);
+            padding: 8px 28px;
+            border-radius: 60px;
+            border: 1px solid #ffd966;
+            box-shadow: 0 0 15px #f9c35c;
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: #fff3c9;
+            text-shadow: 0 2px 5px #b45f06;
+            letter-spacing: 2px;
+        }
+        .highscore-panel {
+            background: #1e2a36c0;
+            backdrop-filter: blur(4px);
+            padding: 8px 24px;
+            border-radius: 60px;
+            border: 1px solid #b4ccf0;
+            color: #d3e2ff;
+            font-weight: 600;
+            font-size: 1.2rem;
+        }
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            margin: 12px 0 8px;
+            color: #aabdd9;
+            font-weight: 500;
+            background: #1b2633b8;
+            padding: 10px 18px;
+            border-radius: 60px;
+            border: 1px solid #60799b;
+            backdrop-filter: blur(2px);
+        }
+        .keycap {
+            background: #29394f;
+            border-radius: 16px;
+            padding: 6px 18px;
+            font-weight: 800;
+            color: #ffd58c;
+            border: 1px solid #8aa9d1;
+            box-shadow: 0 4px 0 #121a24;
+        }
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            z-index: 100;
+        }
+        .modal {
+            pointer-events: auto;
+            background: rgba(18, 30, 45, 0.95);
+            backdrop-filter: blur(20px);
+            border: 3px solid #fbeba4;
+            border-radius: 80px;
+            padding: 34px 32px;
+            text-align: center;
+            box-shadow: 0 40px 60px black, 0 0 50px #ffae42;
+            min-width: 280px;
+            transition: transform 0.2s ease;
+        }
+        .modal h1 {
+            font-size: 3rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, #ffe5a3, #ffbc6e);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+            text-shadow: 0 0 20px #ffa500;
+        }
+        .modal p {
+            font-size: 1.5rem;
+            color: #c2dcff;
+            margin: 16px 0 28px;
+        }
+        .btn {
+            background: #ffc264;
+            border: none;
+            font-weight: bold;
+            font-size: 2rem;
+            padding: 16px 48px;
+            border-radius: 60px;
+            color: #17212b;
+            box-shadow: 0 8px 0 #a1581c, 0 15px 30px black;
+            transition: 0.05s linear;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        .btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 #a1581c, 0 8px 20px black;
+        }
+    </style>
+</head>
+<body>
+<div class="game-wrapper">
+    <canvas id="gameCanvas" width="400" height="600"></canvas>
+    <div class="stats">
+        <div class="score-panel" id="scoreDisplay">00000</div>
+        <div class="highscore-panel" id="highScoreDisplay">🏆 00000</div>
+    </div>
+    <div class="controls">
+        <span><span class="keycap">←</span> or <span class="keycap">A</span></span>
+        <span><span class="keycap">→</span> or <span class="keycap">D</span></span>
+        <span>⚡ TAP EDGES</span>
+    </div>
+</div>
+
+<div class="modal-overlay" id="overlay">
+    <div class="modal" id="modalContent">
+        <h1 id="overlayTitle">SUBWAY ELITE</h1>
+        <p id="overlayMessage">←  →  to start</p>
+        <button class="btn" id="restartBtn">GO</button>
+    </div>
+</div>
+
+<script>
+    (function(){
+        "use strict";
+
+        // ----------------------------------- CANVAS & CONTEXT -----------------------------------
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreSpan = document.getElementById('scoreDisplay');
+        const highScoreSpan = document.getElementById('highScoreDisplay');
+        const overlay = document.getElementById('overlay');
+        const overlayTitle = document.getElementById('overlayTitle');
+        const overlayMessage = document.getElementById('overlayMessage');
+        const restartBtn = document.getElementById('restartBtn');
+
+        const W = 400, H = 600;
+        const LANE_COUNT = 3;
+        const LANE_WIDTH = W / LANE_COUNT;
+
+        // ----------------------------------- GLOBAL STATE -----------------------------------
+        let gameActive = false;
+        let gameOverFlag = false;
+        let startScreen = true;
+
+        // Player
+        const PLAYER_WIDTH = 32;
+        const PLAYER_HEIGHT = 44;
+        const PLAYER_BASE_Y = H - 100; 
+
+        let player = {
+            lane: 1,
+            targetLane: 1,
+            x: LANE_WIDTH/2 + LANE_WIDTH*1 - PLAYER_WIDTH/2,
+            y: PLAYER_BASE_Y,
+            w: PLAYER_WIDTH,
+            h: PLAYER_HEIGHT,
+            legPhase: 0,        // for run animation
+        };
+
+        // Entities
+        let obstacles = [];
+        let coins = [];
+        let particles = [];
+
+        // Score & progression
+        let score = 0;
+        let highScore = 0;
+        try {
+            const saved = localStorage.getItem('subwayEliteHigh');
+            if (saved) highScore = parseInt(saved, 10) || 0;
+        } catch(e) {}
+        highScoreSpan.innerText = '🏆 ' + String(highScore).padStart(5,'0');
+
+        let baseSpeed = 2.5;
+        let currentSpeed = baseSpeed;
+        let speedMultiplier = 1.0;
+
+        // spawn timing
+        let spawnTimer = 0;
+        const BASE_SPAWN_DELAY = 26; // frames
+
+        // parallax offsets
+        let bgOffset = 0;
+
+        // screen shake
+        let shakeIntensity = 0;
+
+        // coin animation rotation (global)
+        let globalCoinAngle = 0;
+
+        // ----------------------------------- HELPER FUNCTIONS -----------------------------------
+        function updateHighScoreDisplay() {
+            highScoreSpan.innerText = '🏆 ' + String(highScore).padStart(5,'0');
+        }
+
+        function saveHighScore() {
+            if (score > highScore) {
+                highScore = score;
+                try { localStorage.setItem('subwayEliteHigh', highScore); } catch(e) {}
+                updateHighScoreDisplay();
+            }
+        }
+
+        function resetGame() {
+            gameActive = true;
+            gameOverFlag = false;
+            startScreen = false;
+            overlay.style.display = 'none';
+
+            player.lane = 1;
+            player.targetLane = 1;
+            player.x = LANE_WIDTH/2 + LANE_WIDTH*1 - PLAYER_WIDTH/2;
+            player.y = PLAYER_BASE_Y;
+            player.legPhase = 0;
+
+            obstacles = [];
+            coins = [];
+            particles = [];
+            score = 0;
+            currentSpeed = baseSpeed;
+            speedMultiplier = 1.0;
+            spawnTimer = 5; // first spawn quickly
+            bgOffset = 0;
+            shakeIntensity = 0;
+            globalCoinAngle = 0;
+
+            updateScoreDisplay();
+        }
+
+        function updateScoreDisplay() {
+            scoreSpan.innerText = String(score).padStart(5,'0');
+        }
+
+        // screen shake trigger
+        function addShake(amount) {
+            shakeIntensity = Math.min(shakeIntensity + amount, 8);
+        }
+
+        // particle effect (collect / hit)
+        function createExplosion(x, y, color, count = 8) {
+            for (let i=0; i<count; i++) {
+                particles.push({
+                    x: x + 12,
+                    y: y + 12,
+                    vx: (Math.random()-0.5)*4,
+                    vy: (Math.random()-1)*4 - 1,
+                    size: Math.random()*5 + 2,
+                    color: color,
+                    life: 1.0,
+                    decay: 0.02 + Math.random()*0.02
+                });
+            }
+        }
+
+        // spawn obstacles & coins
+        function trySpawn() {
+            if (spawnTimer > 0) {
+                spawnTimer--;
+                return;
+            }
+
+            // random delay
+            spawnTimer = Math.floor(18 + Math.random() * 24);
+
+            const lane = Math.floor(Math.random() * 3);
+            const centerX = lane * LANE_WIDTH + LANE_WIDTH/2;
+
+            // coin or obstacle? 35% coin
+            if (Math.random() < 0.35) {
+                coins.push({
+                    lane: lane,
+                    x: centerX - 14,
+                    y: -30,
+                    w: 28,
+                    h: 28,
+                    angle: 0,
+                    collected: false
+                });
+            } else {
+                // obstacle variation (train / barrier)
+                obstacles.push({
+                    lane: lane,
+                    x: centerX - 22,
+                    y: -50,
+                    w: 44,
+                    h: 44,
+                    variant: Math.floor(Math.random()*2) // 0 or 1
+                });
+            }
+        }
+
+        // collision AABB
+        function rectCollide(r1, r2) {
+            return !(r2.x >= r1.x + r1.w ||
+                r2.x + r2.w <= r1.x ||
+                r2.y >= r1.y + r1.h ||
+                r2.y + r2.h <= r1.y);
+        }
+
+        // update logic
+        function updateGame() {
+            if (!gameActive) return;
+
+            // difficulty increases with score
+            speedMultiplier = 1.0 + Math.floor(score / 200) * 0.2;
+            currentSpeed = baseSpeed * Math.min(speedMultiplier, 2.2);
+
+            // parallax background movement
+            bgOffset = (bgOffset + currentSpeed * 0.4) % 200;
+
+            // player running leg animation
+            player.legPhase = (player.legPhase + 0.3) % (Math.PI*2);
+
+            // move entities
+            for (let obs of obstacles) obs.y += currentSpeed;
+            for (let coin of coins) {
+                coin.y += currentSpeed;
+                coin.angle += 0.1; // spin
+            }
+
+            // remove off-screen
+            obstacles = obstacles.filter(obs => obs.y < H + 80);
+            coins = coins.filter(coin => coin.y < H + 80);
+
+            // player collision rect
+            const playerRect = {
+                x: player.x,
+                y: player.y,
+                w: PLAYER_WIDTH,
+                h: PLAYER_HEIGHT
+            };
+
+            // obstacle collisions → game over + shake
+            for (let obs of obstacles) {
+                if (rectCollide(playerRect, {x: obs.x, y: obs.y, w: obs.w, h: obs.h})) {
+                    createExplosion(player.x, player.y, '#ff8866', 16);
+                    addShake(12);
+                    triggerGameOver();
+                    return;
+                }
+            }
+
+            // coin collection
+            let collectedThisFrame = false;
+            coins = coins.filter(coin => {
+                if (rectCollide(playerRect, {x: coin.x, y: coin.y, w: coin.w, h: coin.h})) {
+                    score += 100;
+                    updateScoreDisplay();
+                    createExplosion(coin.x, coin.y, '#ffd966', 10);
+                    collectedThisFrame = true;
+                    return false; // remove
+                }
+                return true;
+            });
+
+            if (collectedThisFrame && score > highScore) {
+                highScore = score;
+                updateHighScoreDisplay();
+            }
+
+            // passive score increase (survival)
+            score += 1;
+            updateScoreDisplay();
+            if (score > highScore) {
+                highScore = score;
+                updateHighScoreDisplay();
+            }
+
+            // spawn new items
+            trySpawn();
+
+            // smooth player movement toward target lane
+            const targetX = player.targetLane * LANE_WIDTH + LANE_WIDTH/2 - PLAYER_WIDTH/2;
+            player.x += (targetX - player.x) * 0.12;
+            // clamp
+            player.x = Math.max(0, Math.min(W - PLAYER_WIDTH, player.x));
+
+            // update particles
+            for (let i=particles.length-1; i>=0; i--) {
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.08; // gravity
+                p.life -= p.decay;
+                if (p.life <= 0) {
+                    particles.splice(i,1);
+                }
+            }
+
+            // decay shake
+            if (shakeIntensity > 0) shakeIntensity *= 0.92;
+            if (shakeIntensity < 0.1) shakeIntensity = 0;
+        }
+
+        function triggerGameOver() {
+            if (!gameActive) return;
+            gameActive = false;
+            gameOverFlag = true;
+            startScreen = false;
+            saveHighScore();
+
+            overlayTitle.innerText = '💥 GAME OVER';
+            overlayMessage.innerText = `${score}`;
+            overlay.style.display = 'flex';
+        }
+
+        // ----------------------------------- DRAWING (pro details) -----------------------------------
+        function draw() {
+            ctx.clearRect(0, 0, W, H);
+
+            // apply screen shake
+            if (shakeIntensity > 0) {
+                ctx.save();
+                ctx.translate((Math.random()-0.5)*shakeIntensity, (Math.random()-0.5)*shakeIntensity);
+            }
+
+            // ---- TUNNEL PARALLAX BACKGROUND ----
+            const grad = ctx.createLinearGradient(0, 0, 0, H);
+            grad.addColorStop(0, '#0b1926');
+            grad.addColorStop(0.6, '#1a2d40');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, W, H);
+
+            // distant city/buildings (parallax)
+            ctx.fillStyle = '#1d344b';
+            ctx.globalAlpha = 0.3;
+            for (let i=0; i<5; i++) {
+                let x = (i*90 + bgOffset*0.2) % 450 - 50;
+                ctx.fillRect(x, 150, 40, 120);
+                ctx.fillRect(x+50, 220, 30, 50);
+            }
+            ctx.globalAlpha = 1;
+
+            // tunnel lights (receding circles)
+            ctx.shadowColor = '#c9e2ff';
+            ctx.shadowBlur = 20;
+            for (let i=0; i<8; i++) {
+                let y = (i*80 + bgOffset) % 600 - 100;
+                ctx.beginPath();
+                ctx.arc(70, y, 15, 0, Math.PI*2);
+                ctx.fillStyle = '#ffecaa30';
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(330, y+40, 15, 0, Math.PI*2);
+                ctx.fillStyle = '#ffecaa30';
+                ctx.fill();
+            }
+            ctx.shadowBlur = 0;
+            ctx.shadowColor = 'transparent';
+
+            // rail tracks (3d effect)
+            ctx.strokeStyle = '#a39b8b';
+            ctx.lineWidth = 4;
+            ctx.setLineDash([20, 30]);
+            ctx.beginPath();
+            ctx.moveTo(70, 0);
+            ctx.lineTo(70, H);
+            ctx.strokeStyle = '#bdb29e';
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(330, 0);
+            ctx.lineTo(330, H);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // lane markers (glowing)
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = '#9fc5ff';
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#dbe9ff';
+            ctx.globalAlpha = 0.5;
+            for (let i=1; i<LANE_COUNT; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i*LANE_WIDTH, 0);
+                ctx.lineTo(i*LANE_WIDTH, H);
+                ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+            ctx.shadowBlur = 0;
+
+            // ---- OBSTACLES (trains/barriers) ----
+            for (let obs of obstacles) {
+                ctx.shadowBlur = 24;
+                ctx.shadowColor = '#f06060';
+                // main body
+                const grd = ctx.createLinearGradient(obs.x, obs.y, obs.x+10, obs.y+obs.h);
+                grd.addColorStop(0, '#c0392b');
+                grd.addColorStop(0.7, '#942115');
+                ctx.fillStyle = grd;
+                ctx.beginPath();
+                ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 10);
+                ctx.fill();
+
+                // windows
+                ctx.fillStyle = '#ffcf9a';
+                ctx.shadowColor = '#f9e0a0';
+                ctx.fillRect(obs.x+6, obs.y+8, 10, 12);
+                ctx.fillRect(obs.x+26, obs.y+8, 10, 12);
+                // roof light
+                ctx.fillStyle = '#ffbb33';
+                ctx.fillRect(obs.x+16, obs.y-6, 12, 8);
+            }
+
+            // ---- COINS (spinning) ----
+            for (let coin of coins) {
+                ctx.save();
+                ctx.translate(coin.x+14, coin.y+14);
+                ctx.rotate(coin.angle);
+                ctx.shadowBlur = 30;
+                ctx.shadowColor = '#ffd966';
+                const coinGrad = ctx.createRadialGradient(-4, -4, 3, 0, 0, 18);
+                coinGrad.addColorStop(0, '#ffe484');
+                coinGrad.addColorStop(1, '#d4a017');
+                ctx.fillStyle = coinGrad;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 14, 14, 0, 0, Math.PI*2);
+                ctx.fill();
+                ctx.fillStyle = '#b37b2e';
+                ctx.font = 'bold 16px "Segoe UI"';
+                ctx.shadowBlur = 0;
+                ctx.fillText('¢', -7, 6);
+                ctx.restore();
+            }
+
+            // ---- PLAYER (detailed runner) ----
+            ctx.save();
+            ctx.translate(player.x + PLAYER_WIDTH/2, player.y + PLAYER_HEIGHT/2);
+            // slight lean based on lane change direction
+            let lean = (player.targetLane - player.lane) * 0.2;
+            ctx.rotate(lean * 0.1);
+            ctx.shadowBlur = 30;
+            ctx.shadowColor = '#5ac8ff';
+
+            // body (jacket)
+            ctx.fillStyle = '#2a7fc9';
+            ctx.beginPath();
+            ctx.roundRect(-PLAYER_WIDTH/2, -PLAYER_HEIGHT/2+6, PLAYER_WIDTH, PLAYER_HEIGHT-12, 12);
+            ctx.fill();
+
+            // legs (running animation)
+            ctx.fillStyle = '#1f5a8c';
+            let legOffset = Math.sin(player.legPhase) * 6;
+            ctx.fillRect(-PLAYER_WIDTH/2+4, PLAYER_HEIGHT/2-12, 8, 16+legOffset);
+            ctx.fillRect(PLAYER_WIDTH/2-12, PLAYER_HEIGHT/2-12, 8, 16-legOffset);
+
+            // head
+            ctx.fillStyle = '#f9dbbd';
+            ctx.beginPath();
+            ctx.ellipse(0, -PLAYER_HEIGHT/2-2, 12, 14, 0, 0, Math.PI*2);
+            ctx.fill();
+
+            // cap
+            ctx.fillStyle = '#163a5e';
+            ctx.beginPath();
+            ctx.ellipse(-2, -PLAYER_HEIGHT/2-14, 18, 8, 0, 0, Math.PI*2);
+            ctx.fill();
+            ctx.fillStyle = '#d64f2c';
+            ctx.fillRect(-12, -PLAYER_HEIGHT/2-18, 24, 5);
+
+            // eyes
+            ctx.fillStyle = '#111';
+            ctx.beginPath();
+            ctx.arc(-6, -PLAYER_HEIGHT/2-6, 2.2, 0, 2*Math.PI);
+            ctx.arc(6, -PLAYER_HEIGHT/2-6, 2, 0, 2*Math.PI);
+            ctx.fill();
+
+            // backpack
+            ctx.fillStyle = '#b3542e';
+            ctx.fillRect(-8, 2, 16, 12);
+            ctx.restore();
+
+            // ---- PARTICLES (sparkles) ----
+            for (let p of particles) {
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = p.color;
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            ctx.shadowBlur = 0;
+
+            // in-game score big
+            ctx.font = 'bold 32px "Segoe UI", monospace';
+            ctx.fillStyle = '#fff9e6';
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = '#0077ff';
+            ctx.fillText(`⚡${score}`, 240, 90);
+
+            if (shakeIntensity > 0) ctx.restore(); // restore after shake transform
+        }
+
+        // helper for rounded rect
+        CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+            if (w < 2 * r) r = w / 2;
+            if (h < 2 * r) r = h / 2;
+            this.moveTo(x + r, y);
+            this.lineTo(x + w - r, y);
+            this.quadraticCurveTo(x + w, y, x + w, y + r);
+            this.lineTo(x + w, y + h - r);
+            this.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            this.lineTo(x + r, y + h);
+            this.quadraticCurveTo(x, y + h, x, y + h - r);
+            this.lineTo(x, y + r);
+            this.quadraticCurveTo(x, y, x + r, y);
+            this.closePath();
+            return this;
+        };
+
+        // ----------------------------------- GAME LOOP -----------------------------------
+        function gameLoop() {
+            if (gameActive) {
+                updateGame();
+            }
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ----------------------------------- INPUT HANDLING -----------------------------------
+        function handleKey(e) {
+            const key = e.key;
+            if (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'a' || key === 'd' || key === 'A' || key === 'D') {
+                e.preventDefault();
+            }
+
+            if (startScreen && (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'a' || key === 'd')) {
+                resetGame();
+                return;
+            }
+
+            if (!gameActive) return;
+
+            if (key === 'ArrowLeft' || key === 'a' || key === 'A') {
+                player.targetLane = Math.max(0, player.targetLane - 1);
+            } else if (key === 'ArrowRight' || key === 'd' || key === 'D') {
+                player.targetLane = Math.min(2, player.targetLane + 1);
+            }
+        }
+
+        window.addEventListener('keydown', handleKey);
+
+        // touch / click: left/right half
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const canvasX = (e.clientX - rect.left) * scaleX;
+            if (startScreen) {
+                resetGame();
+                return;
+            }
+            if (!gameActive) return;
+            if (canvasX < W/2) {
+                player.targetLane = Math.max(0, player.targetLane - 1);
+            } else {
+                player.targetLane = Math.min(2, player.targetLane + 1);
+            }
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const touch = e.touches[0];
+            const scaleX = canvas.width / rect.width;
+            const canvasX = (touch.clientX - rect.left) * scaleX;
+            if (startScreen) {
+                resetGame();
+                return;
+            }
+            if (!gameActive) return;
+            if (canvasX < W/2) {
+                player.targetLane = Math.max(0, player.targetLane - 1);
+            } else {
+                player.targetLane = Math.min(2, player.targetLane + 1);
+            }
+        }, {passive: false});
+
+        canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        restartBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            resetGame();
+        });
+
+        // initial overlay
+        overlay.style.display = 'flex';
+        overlayTitle.innerText = '🚇 SUBWAY ELITE';
+        overlayMessage.innerText = '←  →  or  A / D';
+        startScreen = true;
+        gameActive = false;
+
+        // start loop
+        gameLoop();
+
+        // high score initial
+        updateHighScoreDisplay();
+    })();
+</script>
+</body>
+</html>
